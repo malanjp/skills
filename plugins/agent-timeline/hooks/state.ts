@@ -13,6 +13,7 @@ const board = atom({ plugin: 'agent-timeline', key: 'board' } as const, EMPTY, {
 const children = atom({ plugin: 'agent-timeline', key: 'cards' } as const, [] as Card[], { shape: 'cards-1' })
 const openId = atom({ plugin: 'agent-timeline', key: 'openId' } as const, '', { shape: 'open-1' })
 const tick = atom({ plugin: 'agent-timeline', key: 'tick' } as const, 0, { shape: 'tick-1' })
+const minimized = atom({ plugin: 'agent-timeline', key: 'minimized' } as const, true, { shape: 'minimized-1' })
 
 /** This session: set by `start` after every reload. */
 export const me: Identity & { id: string; home: string } = { id: '', home: '' }
@@ -29,6 +30,9 @@ export async function readOpenId($: EngineInterface): Promise<string> {
 }
 export async function readTick($: EngineInterface): Promise<number> {
   return read($, tick)
+}
+export async function readMinimized($: EngineInterface): Promise<boolean> {
+  return read($, minimized)
 }
 
 async function writeOwnCard($: EngineInterface): Promise<void> {
@@ -103,6 +107,11 @@ export async function toggleAll($: EngineInterface, id: string): Promise<void> {
   await update($, children, list =>
     list.map(c => (c.id === id ? { ...c, board: { ...c.board, showAll: !c.board.showAll } } : c)),
   )
+}
+
+/** Folds the pane to its summary, or opens it again (mobile only). */
+export async function toggleMinimized($: EngineInterface): Promise<void> {
+  await update($, minimized, cur => !cur)
 }
 
 /** Redraws what shows elapsed time. */

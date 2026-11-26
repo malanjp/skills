@@ -17,6 +17,10 @@ type Props = {
   onOpen: (id: string) => void
   /** A board's whole history or its last rows: `self` for this session's. */
   onToggleAll: (id: string) => void
+  /** On mobile the pane takes the screen above the prompt, so it starts folded to its header. */
+  isMobile: boolean
+  isMinimized: boolean
+  onToggleMinimized: () => void
 }
 
 function titleOf(card: Card): string {
@@ -38,18 +42,51 @@ function Lane({ ui, board, now }: { ui: ElementTable; board: Board; now: number 
   return <Text color={LANE_COLOR[lane]}>● {LANE_LABEL[lane]}</Text>
 }
 
+/** A child session's goal, plan progress and the step now. */
+function Summary({ ui, board }: { ui: ElementTable; board: Board }) {
+  const { Box, Text } = ui
+  const step = board.steps.find(s => s.status === 'in_progress')
+  return (
+    <Box flexDirection="column">
+      {board.goal !== undefined && (
+        <Text dimColor wrap="truncate-end">
+          目的: {plainLine(board.goal.text, 120)}
+        </Text>
+      )}
+      <PlanBar ui={ui} steps={board.steps} label="計画" asCount />
+      {step !== undefined && (
+        <Text color="blue" wrap="truncate-end">
+          ◐ {step.content}
+        </Text>
+      )}
+    </Box>
+  )
+}
+
 /** The pane: this session's board, then a row for each session it started. */
 export function TimelinePane(props: Props) {
   const { ui, board, cwd, childCards, openId, home, now, onOpen, onToggleAll } = props
+  const { isMobile, isMinimized, onToggleMinimized } = props
   const { Box, Text, Button } = ui
+  const isFolded = isMobile && isMinimized
+
+  const header = (
+    <Box flexDirection="row" gap={2} flexWrap="wrap">
+      <Text bold>タイムライン</Text>
+      <Lane ui={ui} board={board} now={now} />
+      <Text dimColor>{hhmm(now)} 更新</Text>
+      {isMobile && (
+        <Button key="minimize" plain label={isFolded ? '▸ 展開' : '▾ 最小化'} onPress={onToggleMinimized} />
+      )}
+    </Box>
+  )
+
+  // Folded, the header alone: the band above the prompt already shows the plan.
+  if (isFolded) return <Box paddingX={1}>{header}</Box>
 
   return (
     <Box flexDirection="column" gap={1} paddingX={1}>
-      <Box flexDirection="row" gap={2} flexWrap="wrap">
-        <Text bold>タイムライン</Text>
-        <Lane ui={ui} board={board} now={now} />
-        <Text dimColor>{hhmm(now)} 更新</Text>
-      </Box>
+      {header}
 
       <BoardView
         ui={ui}
@@ -63,7 +100,6 @@ export function TimelinePane(props: Props) {
         <Section ui={ui} title="子セッション" note={`${childCards.length} 件`}>
           {childCards.map(card => {
             const isOpen = card.id === openId
-            const step = card.board.steps.find(s => s.status === 'in_progress')
             return (
               <Box flexDirection="column" marginBottom={1}>
                 <Box flexDirection="row" gap={1}>
@@ -75,17 +111,7 @@ export function TimelinePane(props: Props) {
                     onPress={() => onOpen(card.id)}
                   />
                 </Box>
-                {card.board.goal !== undefined && (
-                  <Text dimColor wrap="truncate-end">
-                    目的: {plainLine(card.board.goal.text, 120)}
-                  </Text>
-                )}
-                <PlanBar ui={ui} steps={card.board.steps} label="計画" asCount />
-                {step !== undefined && (
-                  <Text color="blue" wrap="truncate-end">
-                    ◐ {step.content}
-                  </Text>
-                )}
+                <Summary ui={ui} board={card.board} />
                 <Text>{summaryOf(card.board)}</Text>
                 {isOpen && (
                   <Box marginTop={1}>

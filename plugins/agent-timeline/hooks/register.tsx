@@ -11,11 +11,13 @@ import {
   me,
   readBoard,
   readChildCards,
+  readMinimized,
   readOpenId,
   readTick,
   refresh,
   start,
   toggleAll,
+  toggleMinimized,
   toggleOpen,
 } from './state'
 import { ChangeCard, ProgressBand } from './ui/band'
@@ -138,6 +140,9 @@ export const register: Register = on => {
       now={await $.clock.now()}
       onOpen={id => void toggleOpen($, id)}
       onToggleAll={id => void toggleAll($, id)}
+      isMobile={e.surface === 'mobile'}
+      isMinimized={await readMinimized($)}
+      onToggleMinimized={() => void toggleMinimized($)}
     />
   ))
 }

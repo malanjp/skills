@@ -83,6 +83,8 @@ declare module 'claude-code' {
       openId: Shaped<string>
       /** Bumped every minute so the band's elapsed and remaining times redraw. */
       tick: Shaped<number>
+      /** The pane folded to its header on mobile, as it starts: the person's choice, kept for the session. */
+      minimized: Shaped<boolean>
     }
   }
 }
