@@ -30,6 +30,15 @@ export type PlanChange = {
   lines: string[]
 }
 
+/** An issue the person named in a prompt. */
+export type Issue = {
+  kind: 'linear' | 'github'
+  /** `ABC-123` for Linear, `owner/repo#123` for GitHub. */
+  key: string
+  /** Absent for a Linear id written without its link. */
+  url?: string
+}
+
 export type Board = {
   steps: Step[]
   events: TimelineEvent[]
@@ -52,6 +61,8 @@ export type Board = {
   changes: PlanChange[]
   /** What this session is for: summed up from the prompts, or written with /timeline topic. */
   goal?: Goal
+  /** Linear and GitHub issues named in the prompts; absent on a board an earlier version stored. */
+  issues?: Issue[]
 }
 
 export type Goal = {

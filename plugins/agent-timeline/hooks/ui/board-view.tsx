@@ -1,6 +1,6 @@
 import type { ElementTable } from 'claude-code'
 
-import type { Board, Report, Step, TimelineEvent } from '../../types'
+import type { Board, Issue, Report, Step, TimelineEvent } from '../../types'
 import { STATUS_COLOR, STATUS_LABEL, STATUS_MARK, count, percent } from '../plan'
 import { hardBreaks, hhmm, plainLine } from '../text'
 import { Section } from './section'
@@ -67,6 +67,29 @@ function Reports({ ui, reports }: { ui: ElementTable; reports: Report[] }) {
   )
 }
 
+const ISSUE_LABEL: Record<Issue['kind'], string> = { linear: 'Linear', github: 'GitHub' }
+
+/** The issues named in the prompts, each with its link when known. */
+function Issues({ ui, issues }: { ui: ElementTable; issues: Issue[] }) {
+  const { Box, Text } = ui
+  return (
+    <Section ui={ui} title="関連 Issue" note={`${issues.length} 件`}>
+      {issues.map(i => (
+        <Box flexDirection="column">
+          <Text>
+            <Text dimColor>{ISSUE_LABEL[i.kind]}</Text> <Text bold>{i.key}</Text>
+          </Text>
+          {i.url !== undefined && (
+            <Text color="cyan" wrap="truncate-end">
+              {i.url}
+            </Text>
+          )}
+        </Box>
+      ))}
+    </Section>
+  )
+}
+
 function goalNote(b: Board): string | undefined {
   if (b.goal === undefined) return undefined
   return `${b.goal.isManual ? '手動' : '自動'} · ${hhmm(b.goal.at)}`
@@ -95,6 +118,8 @@ export function BoardView({ ui, board, place, toggleKey, onToggle }: Props) {
           <Text bold>{board.goal.text}</Text>
         )}
       </Section>
+
+      {(board.issues ?? []).length > 0 && <Issues ui={ui} issues={board.issues ?? []} />}
 
       <Section ui={ui} title="計画" note={total === 0 ? undefined : `${done}/${total}`}>
         {total === 0 && <Text dimColor>まだありません。</Text>}

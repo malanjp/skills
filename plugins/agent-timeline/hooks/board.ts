@@ -1,6 +1,7 @@
 import type { Board, TimelineEvent } from '../types'
 import { STATUS_LABEL, STATUS_MARK, applySteps, count, finishSteps } from './plan'
 import type { PlanArgs } from './plan'
+import { withIssues } from './issues'
 import { clip, hhmm } from './text'
 
 // Every change to a board is a pure function here: (board, what happened, when) → board.
@@ -41,7 +42,7 @@ export function prompted(b: Board, text: string, at: number): Board {
   if (!isInstruction(text)) return working
   const prompt = clip(text, 200)
   return withEvents(
-    { ...working, lastPrompt: { at, text: prompt }, title: b.title ?? clip(prompt, 40) },
+    { ...withIssues(working, text), lastPrompt: { at, text: prompt }, title: b.title ?? clip(prompt, 40) },
     [{ at, kind: 'prompt', text: clip(prompt, 80) }],
     at,
   )
