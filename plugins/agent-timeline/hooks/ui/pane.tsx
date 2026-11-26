@@ -17,8 +17,8 @@ type Props = {
   onOpen: (id: string) => void
   /** A board's whole history or its last rows: `self` for this session's. */
   onToggleAll: (id: string) => void
-  /** On mobile the pane takes the screen above the prompt, so it starts folded to its header. */
-  isMobile: boolean
+  /** On a phone-sized screen the pane takes the room above the prompt, so it starts folded to its header. */
+  isCompact: boolean
   isMinimized: boolean
   onToggleMinimized: () => void
 }
@@ -66,23 +66,31 @@ function Summary({ ui, board }: { ui: ElementTable; board: Board }) {
 /** The pane: this session's board, then a row for each session it started. */
 export function TimelinePane(props: Props) {
   const { ui, board, cwd, childCards, openId, home, now, onOpen, onToggleAll } = props
-  const { isMobile, isMinimized, onToggleMinimized } = props
+  const { isCompact, isMinimized, onToggleMinimized } = props
   const { Box, Text, Button } = ui
-  const isFolded = isMobile && isMinimized
+  const isFolded = isCompact && isMinimized
 
+  // The toggle sits at the right end, under the engine's close mark on the frame.
   const header = (
-    <Box flexDirection="row" gap={2} flexWrap="wrap">
-      <Text bold>タイムライン</Text>
-      <Lane ui={ui} board={board} now={now} />
-      <Text dimColor>{hhmm(now)} 更新</Text>
-      {isMobile && (
+    <Box flexDirection="row" justifyContent="space-between" gap={1}>
+      <Box flexDirection="row" gap={2} flexWrap="wrap" flexShrink={1}>
+        <Text bold>タイムライン</Text>
+        <Lane ui={ui} board={board} now={now} />
+        <Text dimColor>{hhmm(now)} 更新</Text>
+      </Box>
+      {isCompact && (
         <Button key="minimize" plain label={isFolded ? '▸ 展開' : '▾ 最小化'} onPress={onToggleMinimized} />
       )}
     </Box>
   )
 
   // Folded, the header alone: the band above the prompt already shows the plan.
-  if (isFolded) return <Box paddingX={1}>{header}</Box>
+  if (isFolded)
+    return (
+      <Box flexDirection="column" paddingX={1}>
+        {header}
+      </Box>
+    )
 
   return (
     <Box flexDirection="column" gap={1} paddingX={1}>

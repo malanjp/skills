@@ -48,3 +48,24 @@ test('folded on mobile, the terminal and desktop still draw the whole pane', asy
     await ui.unmount()
   }
 })
+
+test('a narrow inline pane on the terminal starts folded; a wide or docked one does not', async ($, on) => {
+  mock.clock(on)
+  engine(on)
+
+  await $.turn.start({ text: 'やって', turnId: 't1' })
+  const narrow = await $.ui.mount({ ...PANE, surface: 'terminal', props: { ...PANE.props, placement: 'inline', bodyColumns: 44 } })
+  expect(await narrow.find({ type: 'Button', text: /展開/ })).toBeTruthy()
+  expect(await narrow.find({ type: 'Text', text: /直近の指示/ })).toBeUndefined()
+  await narrow.unmount()
+
+  for (const props of [
+    { ...PANE.props, placement: 'inline', bodyColumns: 120 },
+    { ...PANE.props, placement: 'dock', bodyColumns: 44 },
+  ] as const) {
+    const ui = await $.ui.mount({ ...PANE, surface: 'terminal', props })
+    expect(await ui.find({ type: 'Button', text: /最小化|展開/ })).toBeUndefined()
+    expect(await ui.find({ type: 'Text', text: /直近の指示/ })).toBeTruthy()
+    await ui.unmount()
+  }
+})

@@ -30,6 +30,8 @@ const WRAP_TOOL = 'mcp__ccd_turn__wrap_up'
 const TITLE_TOOL = 'mcp__ccd_session_mgmt__set_session_title'
 const REFRESH_MS = 10_000
 const REPORT_CHECK_MS = 60_000
+/** Below this width an inline pane is on a phone-sized screen (a terminal mirrored to a phone, say). */
+const NARROW_COLUMNS = 60
 
 const text = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined)
 
@@ -140,7 +142,9 @@ export const register: Register = on => {
       now={await $.clock.now()}
       onOpen={id => void toggleOpen($, id)}
       onToggleAll={id => void toggleAll($, id)}
-      isMobile={e.surface === 'mobile'}
+      isCompact={
+        e.surface === 'mobile' || (e.props.placement === 'inline' && e.props.bodyColumns < NARROW_COLUMNS)
+      }
       isMinimized={await readMinimized($)}
       onToggleMinimized={() => void toggleMinimized($)}
     />
