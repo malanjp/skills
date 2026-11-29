@@ -1,7 +1,7 @@
 # malanjp/skills
 
 疲れ切った同僚が、読み返さずに理解して次の行動を選べる技術文書を目指すスキル集です。
-日本語の Issue・PR・レビュー指摘・調査報告を書くための `tech-writing` と、PR と CI の状態や開発サーバの一覧を表示する mod 集 `dev-mods`、セッションの進み具合を表示する mod `agent-timeline` を収録しています。
+日本語の Issue・PR・レビュー指摘・調査報告を書くための `tech-writing` と、PR と CI の状態や開発サーバの一覧を表示する mod 集 `dev-mods`、セッションの進み具合を表示する mod `agent-timeline`、ほかの mod のパネルをファイルに書き出す mod `pane-relay` を収録しています。
 
 新しい文書の作成にも、既存の原稿の推敲にも使えます。
 [規約とテンプレート](plugins/tired-dev/SKILL.md)、[記入例](plugins/tired-dev/eval/template-examples.md)で、文章の組み立て方を確認できます。
@@ -13,6 +13,7 @@
 | `tired-dev` | 日本語の技術文書を書くための規約とスキル | `/plugin install tired-dev@malanjp` |
 | `dev-mods` | [PR と CI の状態](#pr-と-ci-の状態をパネルに表示します)と[開発サーバの一覧](#セッション内で起動した開発サーバを一覧表示します)をパネルに表示する mod 集 | `/plugin install dev-mods@malanjp` |
 | `agent-timeline` | [セッションの目的、計画の進捗、定期レポート、子セッションの状況](#セッションの進み具合をパネルに表示します)を表示する mod | `/plugin install agent-timeline@malanjp` |
+| `pane-relay` | [ほかの mod のパネルの内容をファイルに書き出し](#ほかの-mod-のパネルを-claude-code-の外で表示します)、Claude Code の外で表示できるようにする mod | `/plugin install pane-relay@malanjp` |
 
 どれも、先に `/plugin marketplace add malanjp/skills` でマーケットプレイスを追加してから導入します。
 
@@ -153,6 +154,26 @@ Claude Code のターミナルで次を実行して導入します。
 各セッションは自分の状態を `~/.claude/agent-board/<セッション ID>.json` に書き、親セッションはこのフォルダを読んで子セッションを表示します。
 最後の更新から 24 時間を過ぎたファイルは表示しません。
 
+## ほかの mod のパネルを Claude Code の外で表示します
+
+`pane-relay` は、ほかの mod がパネルに描いた内容を、セッションごとに `~/.claude/pane-relay/<セッション ID>.json` へ書き出す mod です。
+[agent-dashboard](https://github.com/malanjp/agent-dashboard) は、このファイルを読んでエージェントごとにパネルを表示します。
+`pane-relay` 自身は何も描かず、ほかの mod のパネルの表示も変えません。
+
+```text
+/plugin marketplace add malanjp/skills
+/plugin install pane-relay@malanjp
+```
+
+書き出すのは、Claude Code の画面に実際に描かれたパネルだけです。
+ターミナルの幅が足りずにパネルが出ていないセッションの分は書き出しません。
+ファイルには、パネルを開いた mod の名前、パネルの ID と題名、描画内容 (`Box` や `Text` を入れ子にした JSON) が入ります。
+ボタンの押下などの操作は JSON に含まれないので、Claude Code の外からは操作できません。
+描画内容の JSON が 512 KiB を超えるパネルは、描画内容を `null` にして書き出します。
+
+`pane-relay` は、ほかの mod より上に読み込まれている場合だけパネルの内容を受け取れます。
+パネルを開いているのにファイルの `panes` が空の場合は、ユーザー設定 (`~/.claude/settings.json`) の `prependPlugins` に `pane-relay` を加えてください。
+
 ## 変更後にテストと規約チェックを実行します
 
 Node.js と pnpm を用意し、リポジトリルートで実行します。
@@ -164,7 +185,7 @@ pnpm lint
 ```
 
 ルートのコマンドは、全パッケージのテストと規約チェックを実行します。
-`dev-mods` と `agent-timeline` のテストと検査には `claude` コマンドを使います。
+`dev-mods`、`agent-timeline`、`pane-relay` のテストと検査には `claude` コマンドを使います。
 `tired-dev` のテストは、規約の記法を GitHub のレンダラで確かめるため、`gh` の認証とネットワークを使います。
 個別に確認する場合は、対象の `plugins/` 配下へ移動して同じコマンドを使います。
 
