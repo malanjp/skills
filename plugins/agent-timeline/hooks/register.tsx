@@ -1,6 +1,6 @@
 import type { Register } from 'claude-code'
 
-import { answered, asText, ended, isInstruction, planned, prompted, started, titled, waiting, withPrs, wrapped } from './board'
+import { EMPTY, answered, asText, ended, isInstruction, planned, prompted, started, titled, waiting, withPrs, wrapped } from './board'
 import { initGoal, setGoal } from './goal'
 import type { PlanArgs } from './plan'
 import { reportNow, runReports } from './reports'
@@ -55,8 +55,16 @@ export const register: Register = on => {
   })
 
   on('session.end', async ($, e, next) => {
-    await change($, ended)
-    return next(e)
+    await change($, ended, e.sessionId)
+    const result = await next(e)
+    // /clear goes on in this process under a new session id, and no session.start fires for it.
+    // The new conversation starts on a fresh board, whose card is written under the new id.
+    if (e.reason === 'clear') {
+      currentTurn = undefined
+      const now = await $.clock.now()
+      await changeQuietly($, () => started(EMPTY, now))
+    }
+    return result
   })
 
   on('command.run', { command: 'timeline' }, async ($, e) => {
