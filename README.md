@@ -172,8 +172,19 @@ Claude Code のターミナルで次を実行して導入します。
 ボタンの押下などの操作は JSON に含まれないので、Claude Code の外からは操作できません。
 描画内容の JSON が 512 KiB を超えるパネルは、描画内容を `null` にして書き出します。
 
-`pane-relay` は、ほかの mod より上に読み込まれている場合だけパネルの内容を受け取れます。
-パネルを開いているのにファイルの `panes` が空の場合は、ユーザー設定 (`~/.claude/settings.json`) の `prependPlugins` に `pane-relay` を加えてください。
+`pane-relay` は、ほかの mod より先に呼ばれる場合だけパネルの内容を受け取れます。
+Claude Code は、ユーザー設定 (`~/.claude/settings.json`) の `enabledPlugins` に書かれた順に mod を呼びます。
+`/plugin install` は `pane-relay@malanjp` を `enabledPlugins` の末尾に加えるので、次のように `pane-relay@malanjp` をほかの mod より上に移してください。
+
+```json
+"enabledPlugins": {
+  "pane-relay@malanjp": true,
+  "agent-timeline@malanjp": true
+}
+```
+
+移した後は `/reload-plugins` を実行するか、セッションを開き直してください。
+Claude Code の説明では、`prependPlugins` でも順番を変えられますが、Team と Enterprise のプランではこの設定を無視します。
 
 ## 変更後にテストと規約チェックを実行します
 
