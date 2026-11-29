@@ -42,11 +42,17 @@ export const STEPS = [
  */
 export function engine(
   on: On,
-  opts: { files?: Record<string, string>; writes?: string[]; toolText?: string; isPlaced?: boolean } = {},
+  opts: {
+    files?: Record<string, string>
+    writes?: string[]
+    toolText?: string
+    isPlaced?: boolean
+    sessionId?: () => string
+  } = {},
 ) {
   const files = opts.files ?? {}
   on('env.get', () => ({ value: '/home/me' }))
-  on('session.id', () => ({ value: 'self' }))
+  on('session.id', () => ({ value: opts.sessionId?.() ?? 'self' }))
   on('session.cwd', () => ({ value: '/work' }))
   on('ui.open', () => ({
     value: opts.isPlaced === false ? { isPlaced: false, reason: 'no surface' } : { isPlaced: true },
@@ -62,6 +68,7 @@ export function engine(
   })
   on('command.register', () => ({ value: { command: 'timeline' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('session.end', (_, e) => ({ sessionId: e.sessionId }))
   on('turn.start', (_, e) => ({ turnId: e.turnId }))
   on('turn.complete', (_, e) => ({ text: e.answer }))
   on('tool.call', () => ({ result: {}, text: opts.toolText ?? 'ok' }))

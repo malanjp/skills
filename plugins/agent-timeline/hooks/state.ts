@@ -15,8 +15,8 @@ const openId = atom({ plugin: 'agent-timeline', key: 'openId' } as const, '', { 
 const tick = atom({ plugin: 'agent-timeline', key: 'tick' } as const, 0, { shape: 'tick-1' })
 const minimized = atom({ plugin: 'agent-timeline', key: 'minimized' } as const, true, { shape: 'minimized-1' })
 
-/** This session: set by `start` after every reload. */
-export const me: Identity & { id: string; home: string } = { id: '', home: '' }
+/** This session: set by `start` after every reload. Its id is read at each write: /clear changes it. */
+export const me: Identity & { home: string } = { home: '' }
 
 // Reads for drawing: a render hook that calls one redraws when it changes.
 export async function readBoard($: EngineInterface): Promise<Board> {
@@ -35,11 +35,13 @@ export async function readMinimized($: EngineInterface): Promise<boolean> {
   return read($, minimized)
 }
 
-async function writeOwnCard($: EngineInterface): Promise<void> {
-  if (me.id === '' || me.home === '') return
+async function writeOwnCard($: EngineInterface, sessionId?: string): Promise<void> {
+  if (me.home === '') return
+  const id = sessionId ?? (await $.session.id())
+  if (id === '') return
   const { localId, parentId, title } = me
   const card: Card = {
-    id: me.id,
+    id,
     localId,
     parentId,
     title,
@@ -50,10 +52,13 @@ async function writeOwnCard($: EngineInterface): Promise<void> {
   await writeCard($, me.home, card)
 }
 
-/** Changes this session's board and writes its card for the session that started it. */
-export async function change($: EngineInterface, fn: (b: Board) => Board): Promise<void> {
+/**
+ * Changes this session's board and writes its card for the session that started it.
+ * `sessionId` names the card where $.session.id() may already name the next session.
+ */
+export async function change($: EngineInterface, fn: (b: Board) => Board, sessionId?: string): Promise<void> {
   await update($, board, fn)
-  await writeOwnCard($)
+  await writeOwnCard($, sessionId)
 }
 
 /** Changes the board without writing the card: for what changes on every tool call. */
@@ -63,7 +68,6 @@ export async function changeQuietly($: EngineInterface, fn: (b: Board) => Board)
 
 export async function start($: EngineInterface): Promise<void> {
   me.home = (await $.env.get('HOME')) ?? ''
-  me.id = await $.session.id()
 }
 
 let refreshes = 0
