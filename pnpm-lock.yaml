@@ -12,6 +12,8 @@ importers:
 
   plugins/dev-mods: {}
 
+  plugins/pane-relay: {}
+
   plugins/tired-dev: {}
 
   plugins/tired-dev-cursor: {}

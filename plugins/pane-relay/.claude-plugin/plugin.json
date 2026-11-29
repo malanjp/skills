@@ -1,0 +1,12 @@
+{
+  "name": "pane-relay",
+  "version": "0.1.0",
+  "description": "ほかの mod がパネルに描いた内容をセッションごとのファイルに書き出し、Claude Code の外のプログラム (agent-dashboard など) で表示できるようにする mod です。",
+  "author": {
+    "name": "malanjp",
+    "url": "https://github.com/malanjp"
+  },
+  "homepage": "https://github.com/malanjp/skills",
+  "repository": "https://github.com/malanjp/skills",
+  "license": "MIT"
+}
