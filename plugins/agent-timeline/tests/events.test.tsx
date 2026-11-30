@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'claude-code/testing'
 
-import { NOW, PANE, PLAN, STEPS, USAGE, command, engine } from './engine'
+import { NOW, PANE, PLAN, STEPS, command, engine, fm } from './engine'
 
 test('the pane redraws when the plan changes after it is open', async ($, on) => {
   mock.clock(on)
@@ -62,18 +62,62 @@ test('/timeline answers in text where no pane is placed, with the title the agen
   expect(r.text).toContain('- [進行中] 直す')
 })
 
-test('/timeline report writes a report now and says what it cost', async ($, on) => {
+test('/timeline report writes a report now with the on-device model', async ($, on) => {
   mock.clock(on)
   engine(on)
-  on('model.complete', () => ({ value: { isAnswered: true, text: '**進捗**\n- 直した', usage: USAGE } }))
+  const argvs: string[][] = []
+  fm(on, () => '**進捗**\n- 直した', { argvs })
   await $.session.start({ cwd: '/work', surface: 'desktop', isInteractive: true })
+  await $.tool.call({ tool: PLAN, tool_use_id: 'u1', items: STEPS })
 
   const r = await $.command.run(command('report'))
   expect(r.text).toContain('- 直した')
-  expect(r.text).toContain('トークン (haiku): 入力 1')
+  expect(r.text).toContain('モデル: Apple Foundation Models (端末内)')
+  expect(argvs).toEqual([['/usr/bin/fm', 'respond', '--model', 'system', '--no-stream']])
   const pane = await $.ui.mount({ ...PANE, surface: 'desktop' })
   expect(await pane.find({ type: 'Markdown', text: /直した/ })).toBeTruthy()
   await pane.unmount()
+})
+
+test('when fm fails, haiku writes the report', async ($, on) => {
+  mock.clock(on)
+  engine(on)
+  fm(on, () => new Error("The session's transcript exceeded the model's context size."), { haiku: '**進捗**\n- haiku が書いた' })
+  await $.session.start({ cwd: '/work', surface: 'desktop', isInteractive: true })
+  await $.tool.call({ tool: PLAN, tool_use_id: 'u1', items: STEPS })
+
+  const r = await $.command.run(command('report'))
+  expect(r.text).toContain('- haiku が書いた')
+  expect(r.text).toContain('モデル: haiku (入力 1 · 出力 1 トークン)')
+})
+
+test('when fm and haiku both fail, no report is written', async ($, on) => {
+  mock.clock(on)
+  engine(on)
+  fm(on, () => new Error('fm failed'), { haiku: new Error('no answer') })
+  await $.session.start({ cwd: '/work', surface: 'desktop', isInteractive: true })
+  await $.tool.call({ tool: PLAN, tool_use_id: 'u1', items: STEPS })
+
+  const r = await $.command.run(command('report'))
+  expect(r.text).toBe('レポートを作成できませんでした (empty-reply)。')
+  const pane = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await pane.find({ type: 'Markdown', text: /進捗/ })).toBeUndefined()
+  await pane.unmount()
+})
+
+test('/timeline report with nothing recorded does not ask the model', async ($, on) => {
+  mock.clock(on)
+  engine(on)
+  let calls = 0
+  fm(on, () => {
+    calls++
+    return '作り話'
+  })
+  await $.session.start({ cwd: '/work', surface: 'desktop', isInteractive: true })
+
+  const r = await $.command.run(command('report'))
+  expect(r.text).toBe('まだ記録がないので、レポートを作りませんでした。')
+  expect(calls).toBe(0)
 })
 
 test('the history shows five rows until asked for all', async ($, on) => {

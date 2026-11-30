@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'claude-code/testing'
 
-import { NOW, PANE, USAGE, command, engine } from './engine'
+import { NOW, PANE, command, engine, fm } from './engine'
 
 const GOAL = 'タイムライン mod に目的の表示を足す'
 
@@ -8,9 +8,9 @@ test('the first prompt is summed up as the session goal, and later prompts keep 
   mock.clock(on)
   engine(on)
   const prompts: string[] = []
-  on('model.complete', (_, e) => {
-    prompts.push(String(e.prompt))
-    return { value: { isAnswered: true, text: GOAL, usage: USAGE } }
+  fm(on, prompt => {
+    prompts.push(prompt)
+    return GOAL
   })
   await $.session.start({ cwd: '/work', surface: 'desktop', isInteractive: true })
   await $.turn.start({ text: '目的を表示したい', turnId: 't1' })
@@ -32,9 +32,9 @@ test('the person rewrites the goal, or has it summed up again', async ($, on) =>
   mock.clock(on)
   engine(on)
   let calls = 0
-  on('model.complete', () => {
+  fm(on, () => {
     calls++
-    return { value: { isAnswered: true, text: '自動のまとめ', usage: USAGE } }
+    return '自動のまとめ'
   })
   await $.session.start({ cwd: '/work', surface: 'desktop', isInteractive: true })
 

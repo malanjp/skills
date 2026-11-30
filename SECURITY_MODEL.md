@@ -19,7 +19,7 @@
 | tired-dev rules | `plugins/tired-dev/SKILL.md`, `rules/`, `skills/`, `plugins/tired-dev-cursor/` | エージェントに読み込ませる規約とスキル (Cursor 版を含む) |
 | dev-mods pr-status | `plugins/dev-mods/hooks/register.tsx`, `parse.ts`, `views.tsx` | `gh pr view` の結果と Linear MCP の結果をパネルに描画 |
 | dev-mods dev-servers | `plugins/dev-mods/hooks/servers.ts` | `ps` / `lsof` で待受プロセスを列挙して表示 |
-| agent-timeline | `plugins/agent-timeline/hooks/` | セッションの状態を `~/.claude/agent-board/*.json` に書き、子セッションのカードを読む。haiku で目的とレポートを生成 |
+| agent-timeline | `plugins/agent-timeline/hooks/` | セッションの状態を `~/.claude/agent-board/*.json` に書き、子セッションのカードを読む。`fm respond` を子プロセスで起動し、端末内のモデルで目的とレポートを生成。`fm` が失敗したら haiku で生成 |
 | marketplace | `.claude-plugin/`, `.cursor-plugin/`, 各 `plugin.json` | 配布マニフェストとフックの登録 |
 
 ## 3. 入口と到達できる人
@@ -28,7 +28,7 @@
 - `gh pr view` の JSON (PR の作者、CI の設定を書ける人) → dev-mods pr-status
 - Linear MCP の `get_issue` の結果 → dev-mods pr-status
 - `~/.claude/agent-board/` と `~/.claude/.tired-dev-*` のファイル → agent-timeline, tired-dev hooks
-- 子 `claude` / haiku の出力 → フックの deny 判定、パネル表示
+- 子 `claude` / haiku / `fm` の出力 → フックの deny 判定、パネル表示
 - 作業中のリポジトリの内容 (`git` の設定や `--body-file` のパス)
 
 ## 4. 資産

@@ -1,6 +1,7 @@
 import type { EngineInterface } from 'claude-code'
 
 import type { Board, Report } from '../types'
+import { ask, cut } from './localModel'
 import { STATUS_LABEL } from './plan'
 import { change, readBoard } from './state'
 import { hhmm } from './text'
@@ -56,8 +57,8 @@ function firstLevelPrompt(b: Board, from: number, to: number): string {
     '記録にないことは書きません。',
     `現在の計画:\n${plan || 'なし'}`,
     `この間の出来事:\n${events || 'なし'}`,
-    `直近の指示:\n${b.lastPrompt?.text ?? 'なし'}`,
-    `直近のまとめ:\n${b.lastRecap?.text ?? 'なし'}`,
+    `直近の指示:\n${b.lastPrompt === undefined ? 'なし' : cut(b.lastPrompt.text)}`,
+    `直近のまとめ:\n${b.lastRecap === undefined ? 'なし' : cut(b.lastRecap.text)}`,
   ].join('\n\n')
 }
 
@@ -85,11 +86,6 @@ function toReport(level: number, from: number, to: number, text: string): Report
 let isReporting = false
 let retryAt = 0
 
-/** Every report is written by a small model from what the board recorded. */
-async function complete($: EngineInterface, prompt: string) {
-  return $.model.complete({ model: 'haiku', prompt, maxTokens: 800 })
-}
-
 function promptFor(b: Board, due: Due, now: number): string {
   if (due.level === 0) return firstLevelPrompt(b, due.from, now)
   const below = b.reports.filter(r => r.level === due.level - 1 && r.to > due.from)
@@ -104,10 +100,10 @@ export async function runReports($: EngineInterface): Promise<void> {
   if (due === undefined) return
   isReporting = true
   try {
-    const r = due.isQuiet ? undefined : await complete($, promptFor(await readBoard($), due, now))
+    const r = due.isQuiet ? undefined : await ask($, promptFor(await readBoard($), due, now), 800)
     if (r !== undefined && !r.isAnswered) retryAt = now + RETRY_MS
     else {
-      const text = r?.text.trim() ?? ''
+      const text = r?.isAnswered === true ? r.text : ''
       const report = text === '' ? undefined : toReport(due.level, due.from, now, text)
       await change($, b => reported(b, due.level, now, report))
     }
@@ -120,25 +116,22 @@ export async function runReports($: EngineInterface): Promise<void> {
 
 /**
  * `/timeline report`: writes a first-level report now, whatever the interval,
- * and says what the call cost.
+ * and says which model wrote it.
  */
 export async function reportNow($: EngineInterface): Promise<string> {
   if (isReporting) return 'レポートを作成中です。'
   const now = await $.clock.now()
   const b = await readBoard($)
   const from = b.reportedTo[0] ?? b.planAt ?? b.startedAt ?? now - (LEVEL_MS[0] ?? 0)
+  // With nothing recorded the small model makes a report up: do not ask it.
+  if (b.steps.length === 0 && !b.events.some(e => e.at > from && e.at <= now)) return 'まだ記録がないので、レポートを作りませんでした。'
   isReporting = true
   try {
-    const r = await complete($, firstLevelPrompt(b, from, now))
+    const r = await ask($, firstLevelPrompt(b, from, now), 800)
     if (!r.isAnswered) return `レポートを作成できませんでした (${r.reason})。`
     const report = toReport(0, from, now, r.text)
     await change($, x => reported(x, 0, now, report))
-    const u = r.usage
-    return [
-      report.text,
-      '',
-      `トークン (haiku): 入力 ${u.input_tokens} · 出力 ${u.output_tokens}`,
-    ].join('\n')
+    return [report.text, '', `モデル: ${r.by}`].join('\n')
   } catch (err) {
     return `レポートを作成できませんでした (${String(err).slice(0, 80)})。`
   } finally {
