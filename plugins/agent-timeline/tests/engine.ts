@@ -7,6 +7,33 @@ export const NOW = 1_700_000_000_000
 export const SITE = { scroll: { offset: 0, bodyRows: 40 }, view: {} } as const
 export const USAGE = { input_tokens: 1, output_tokens: 1, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }
 
+/**
+ * Stands in for `fm respond`: `answer` gets the prompt sent on stdin and returns the
+ * text written to stdout, or an Error for a failed run (exit 1, its message on stderr).
+ * `haiku` is what haiku answers when fm fails (an Error: no answer); left out, a call to haiku fails the test.
+ */
+export function fm(on: On, answer: (prompt: string) => string | Error, opts: { argvs?: string[][]; haiku?: string | Error } = {}) {
+  on('process.run', (_, e) => {
+    opts.argvs?.push([...e.argv])
+    const out = answer(String(e.init?.stdin ?? ''))
+    const isError = out instanceof Error
+    return {
+      value: {
+        exitCode: isError ? 1 : 0,
+        stdout: isError ? '' : out,
+        stderr: isError ? `Error: ${out.message}` : '',
+        isStdoutTruncated: false,
+        isStderrTruncated: false,
+      },
+    }
+  })
+  on('model.complete', () => {
+    if (opts.haiku === undefined) throw new Error('model.complete was called')
+    if (opts.haiku instanceof Error) return { value: { isAnswered: false, reason: 'empty-reply', usage: USAGE } } as const
+    return { value: { isAnswered: true, text: opts.haiku, usage: USAGE } }
+  })
+}
+
 export const PANE = {
   plugin: 'agent-timeline',
   component: 'Pane',

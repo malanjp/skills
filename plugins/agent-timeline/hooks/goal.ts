@@ -1,6 +1,7 @@
 import type { EngineInterface } from 'claude-code'
 
 import type { Board } from '../types'
+import { ask, cut } from './localModel'
 import { change, readBoard } from './state'
 
 const GOAL_MAX = 200
@@ -11,7 +12,7 @@ const MAX_PROMPTS = 20
 function promptsOf(b: Board): string[] {
   const clipped = b.events.filter(e => e.kind === 'prompt').map(e => e.text)
   if (b.lastPrompt === undefined) return clipped.slice(-MAX_PROMPTS)
-  return [...clipped.slice(0, -1), b.lastPrompt.text].slice(-MAX_PROMPTS)
+  return [...clipped.slice(0, -1), cut(b.lastPrompt.text)].slice(-MAX_PROMPTS)
 }
 
 function goalPrompt(prompts: string[]): string {
@@ -31,7 +32,7 @@ function clipGoal(text: string): string {
 let isUpdating = false
 
 /**
- * Has haiku sum up the prompts as the goal. Without `isForced` it only fills a goal not set yet:
+ * Has the on-device model (or haiku) sum up the prompts as the goal. Without `isForced` it only fills a goal not set yet:
  * once set, the goal changes only when the person asks with /timeline topic.
  */
 async function summarize($: EngineInterface, isForced: boolean): Promise<void> {
@@ -41,8 +42,8 @@ async function summarize($: EngineInterface, isForced: boolean): Promise<void> {
   if (!isForced && b.goal !== undefined) return
   isUpdating = true
   try {
-    const r = await $.model.complete({ model: 'haiku', prompt: goalPrompt(prompts), maxTokens: 300 })
-    if (!r.isAnswered || r.text.trim() === '') return
+    const r = await ask($, goalPrompt(prompts), 300)
+    if (!r.isAnswered) return
     const at = await $.clock.now()
     const text = clipGoal(r.text)
     // The person may have written the goal while the model was answering.

@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'claude-code/testing'
 
-import { BAND, PANE, PLAN, STEPS, USAGE, engine, planRow } from './engine'
+import { BAND, PANE, PLAN, STEPS, engine, fm, planRow } from './engine'
 
 test('the band shows the plan and the row of a plan update shows what moved', async ($, on) => {
   mock.clock(on)
@@ -32,14 +32,14 @@ test('the band shows the plan and the row of a plan update shows what moved', as
 test('a busy 15 minutes gets a report, a quiet one does not', async ($, on) => {
   const clock = mock.clock(on)
   engine(on)
-  // Both levels ask haiku; the hour's prompt combines the reports below it.
+  // Both levels ask the on-device model; the hour's prompt combines the reports below it.
   let quarters = 0
   let rollups = 0
-  on('model.complete', (_, e) => {
-    const isRollup = String(e.prompt).includes('短いレポートをまとめます')
+  fm(on, prompt => {
+    const isRollup = prompt.includes('短いレポートをまとめます')
     if (isRollup) rollups++
     else quarters++
-    return { value: { isAnswered: true, text: isRollup ? '1 時間のまとめ' : '進捗: テストが通った', usage: USAGE } }
+    return isRollup ? '1 時間のまとめ' : '進捗: テストが通った'
   })
 
   await $.session.start({ cwd: '/work', surface: 'desktop', isInteractive: true })
