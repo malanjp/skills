@@ -11,11 +11,13 @@
 const fs = require('node:fs');
 const { rules, documentRules, SKIP_LINE, stripQuoted } = require('./rules');
 
-// コードブロックと frontmatter の内側を除外するため、行ごとに状態を持たせる。
+// コードブロック、frontmatter、HTML コメントの内側を除外するため、行ごとに状態を持たせる。
 // frontmatter の description はスキルの起動条件であって、読者に見せる本文ではない。
+// HTML コメントは PR テンプレートの記入ガイド等で使われ、表示される本文ではない。
 function annotate(text) {
   const raw = text.split('\n');
   let inCode = false;
+  let inComment = false;
   let inFrontmatter = raw[0] !== undefined && raw[0].trim() === '---';
   return raw.map((line, i) => {
     if (inFrontmatter) {
@@ -28,7 +30,29 @@ function annotate(text) {
       inCode = !inCode;
       return { text: line, no: i + 1, inCode: true };
     }
-    return { text: line, no: i + 1, inCode };
+    if (inCode) {
+      return { text: line, no: i + 1, inCode: true };
+    }
+    if (inComment) {
+      const endIdx = line.indexOf('-->');
+      if (endIdx !== -1) {
+        inComment = false;
+        const rest = line.slice(endIdx + 3).replace(/<!--[\s\S]*?-->/g, '');
+        return { text: rest, no: i + 1, inCode: !rest.trim() };
+      }
+      return { text: line, no: i + 1, inCode: true };
+    }
+    const stripped = line.replace(/<!--[\s\S]*?-->/g, '');
+    const openIdx = stripped.indexOf('<!--');
+    if (openIdx !== -1) {
+      inComment = true;
+      const before = stripped.slice(0, openIdx);
+      return { text: before, no: i + 1, inCode: !before.trim() };
+    }
+    if (stripped !== line) {
+      return { text: stripped, no: i + 1, inCode: !stripped.trim() };
+    }
+    return { text: line, no: i + 1, inCode: false };
   });
 }
 

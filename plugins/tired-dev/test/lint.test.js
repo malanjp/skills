@@ -27,7 +27,13 @@ test('語彙表の禁止語を検出する', () => {
   assert.ok(ruleIds('公開版の無いワークフロー。').includes('jargon'));
   assert.deepEqual(lintText('公開済みのバージョンが無いワークフローです。'), []);
   assert.ok(!ruleIds('書籍を出版する。').includes('jargon'));
+  assert.ok(!ruleIds('本番環境へ反映する。').includes('jargon'));
   assert.ok(!ruleIds('Cursor 版はフックを含みません。').includes('jargon'));
+  assert.ok(ruleIds('保存形の変換を確認する。').includes('jargon'));
+  assert.ok(ruleIds('負のコントロールで失敗を確認する。').includes('jargon'));
+  assert.ok(ruleIds('設定を配備する。').includes('jargon'));
+  assert.ok(ruleIds('コードの書き写しを消す。').includes('jargon'));
+  assert.ok(ruleIds('登録表に追加する。').includes('jargon'));
   assert.ok(ruleIds('包括的なテストを書く。').includes('jargon'));
   assert.ok(ruleIds('追補チケットを作成する。').includes('jargon'));
   assert.ok(ruleIds('実装を壊す変異 73 件を検出する。').includes('jargon'));
@@ -90,6 +96,22 @@ test('長い文を検出する', () => {
   const long = `${'この処理は入力を検証してから保存する'.repeat(8)}。`;
   assert.ok(ruleIds(long).includes('long-sentence'));
   assert.ok(!ruleIds('この処理は入力を検証してから保存する。').includes('long-sentence'));
+  // URL・Markdown リンクの遷移先・HTML タグは長さから除く。
+  assert.ok(
+    !ruleIds(
+      `公式のリファレンス (https://example.com/${'very-long-path-segment/'.repeat(6)}) を確認しました。`,
+    ).includes('long-sentence'),
+  );
+  assert.ok(
+    !ruleIds(
+      `Closes [CLS-5293](https://linear.app/example/issue/CLS-5293/${'a'.repeat(120)}) で対応しました。`,
+    ).includes('long-sentence'),
+  );
+  assert.ok(
+    !ruleIds(
+      `<a href="https://example.com/${'a'.repeat(120)}">検証結果のリンク</a>を確認しました。`,
+    ).includes('long-sentence'),
+  );
 });
 
 test('節をつなぐ読点が 1 文に 3 個以上あれば検出する', () => {
@@ -101,6 +123,12 @@ test('節をつなぐ読点が 1 文に 3 個以上あれば検出する', () =>
   // 名詞を並べる読点は数えない。
   assert.ok(!ruleIds('メール、Slack、Web Push、テンプレート管理が同居する。').includes('comma-chain'));
   assert.ok(!ruleIds('ルーティングのバグ、リトライの重複、両系統の稼働に備える。').includes('comma-chain'));
+  // 丸括弧の補足内の読点は数えない。
+  assert.ok(
+    !ruleIds(
+      '本文には、初回だけ選んだ範囲 (全件なら 1970-01-01 から、日時なら選んだ日時から) で取り、2 回目以降は前回の開始日時から取ることを書きます。',
+    ).includes('comma-chain'),
+  );
   // 文が変われば数え直す。
   assert.ok(!ruleIds('理由は、2 つある。稼働実績があり、開発環境が整っている。').includes('comma-chain'));
 });
@@ -163,8 +191,14 @@ test('インデントが違う箇条書きは別の並びとして数える', ()
 test('箇条書きの 3 階層目を検出する', () => {
   const deep = ['- 一階層', '  - 二階層', '    - 三階層'].join('\n');
   const shallow = ['- 一階層', '  - 二階層'].join('\n');
+  const fourSpaceTwoLevel = ['- 一階層', '    - 二階層'].join('\n');
+  const orderedTwoLevel = ['1. 一階層', '    - 二階層'].join('\n');
+  const orderedThreeLevel = ['1. 一階層', '   - 二階層', '     - 三階層'].join('\n');
   assert.ok(ruleIds(deep).includes('list-depth'));
   assert.ok(!ruleIds(shallow).includes('list-depth'));
+  assert.ok(!ruleIds(fourSpaceTwoLevel).includes('list-depth'));
+  assert.ok(!ruleIds(orderedTwoLevel).includes('list-depth'));
+  assert.ok(ruleIds(orderedThreeLevel).includes('list-depth'));
 });
 
 test('接続詞の連鎖を検出する', () => {
@@ -189,6 +223,13 @@ test('コードブロックの中は判定しない', () => {
 test('frontmatter の中は判定しない', () => {
   const text = ['---', 'description: 多くの場合に適用する（例）', '---', '', '本文。'].join('\n');
   assert.deepEqual(lintText(text), []);
+});
+
+test('HTML コメントの中は判定しない', () => {
+  const single = '<!-- （任意）多くの場合はここに書く -->\n本文です。';
+  const multi = ['<!--', '（任意）多くの場合はここに書く', '-->', '本文です。'].join('\n');
+  assert.deepEqual(lintText(single), []);
+  assert.deepEqual(lintText(multi), []);
 });
 
 test('引用された禁止語は著者の表現として数えない', () => {

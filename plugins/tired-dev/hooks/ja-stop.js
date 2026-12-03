@@ -18,6 +18,7 @@ const JA_MIN_RATIO = 0.1;
 const JA_PATTERN = /[\u3040-\u30ff\u4e00-\u9fff]/g;
 const EN_PATTERN = /[A-Za-z]/g;
 const NOISE_PATTERN = /```[\s\S]*?```|`[^`]*`|https?:\/\/\S+/g;
+const NO_REPLY_PATTERN = /^\s*NO_REPLY\s*$/m;
 
 const REASON = '直前の応答が英語でした。同じ内容を日本語で書き直してください。ツールは呼ばず、本文だけを書き直します。';
 
@@ -57,7 +58,10 @@ function main() {
   const input = readInput();
   if (jaOutputDisabled() || input.stop_hook_active) return;
 
-  const body = lastAssistantText(input).replace(NOISE_PATTERN, '');
+  const raw = lastAssistantText(input);
+  if (NO_REPLY_PATTERN.test(raw)) return;
+
+  const body = raw.replace(NO_REPLY_PATTERN, '').replace(NOISE_PATTERN, '');
   if (body.trim().length < MIN_BODY_CHARS) return;
 
   const ja = (body.match(JA_PATTERN) || []).length;

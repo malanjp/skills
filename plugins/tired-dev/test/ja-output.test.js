@@ -46,6 +46,11 @@ test('コードブロックと URL だけの応答は止めない', () => {
   assert.equal(stopDecision({ last_assistant_message: code }), null);
 });
 
+test('NO_REPLY を含む無応答ターンは止めない', () => {
+  const msg = 'Recorded the new issue on the item; nothing else needs the owner beyond the open questions already posted.\n\nNO_REPLY';
+  assert.equal(stopDecision({ last_assistant_message: msg }), null);
+});
+
 test('last_assistant_message が無ければトランスクリプトから読む', () => {
   const configDir = makeConfigDir();
   const transcript = path.join(configDir, 'transcript.jsonl');

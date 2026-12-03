@@ -27,14 +27,14 @@ const rules = [
     message: '抽象的な比喩や英語直訳を使わず、平易な語で書く',
     // 語彙表 (規約 2-3) に挙げた語だけを見る。
     // 「効く」は動詞形だけを拾う。「効果」「効率」「有効」「無効」は別語である。
-    // 「版」は version の訳として使う場合だけを拾う。「出版」「版権」などは別語である。
+    // 「版」は version の訳として使う場合だけを拾う。「本番」「出版」「版権」などは別語である。
     // 「Cursor 版」のように製品名に続く「版」は提供形態を指すため対象外にする。
     // 「変異」は mutation の訳語で、手法名ではなく 1 件の変更を指すため拾う。
     // 手法名の Mutation Test、ミューテーションテストは対象外である。
     test: (line) =>
       matchAll(
         line,
-        /正典|正本|写経|追補チケット|直下流|バイト一致|ゲートなし|透過合成|変異|退避する|ラチェット|楔|包括的|堅牢|シームレス|効か[せすなれ]|効[いきくけ]|落とし込|握(?!りつぶ)(?:る|り|って)|噛み合わ|擦り合わ|に回す|に回し|(?<![出製活A-Za-z0-9 ])版(?![権画])/g,
+        /正典|正本|写経|書き写し|追補チケット|直下流|バイト一致|ゲートなし|透過合成|変異|保存形|負のコントロール|配備|登録表|退避する|ラチェット|楔|包括的|堅牢|シームレス|効か[せすなれ]|効[いきくけ]|落とし込|握(?!りつぶ)(?:る|り|って)|噛み合わ|擦り合わ|に回す|に回し|(?<![本出製活A-Za-z0-9 ])版(?![権画])/g,
       ),
   },
   {
@@ -52,7 +52,7 @@ const rules = [
   {
     id: 'kanji-run',
     section: '5-5',
-    message: '漢字が 6 文字以上続く複合語を分解する',
+    message: '漢字が 6 文字以上続く複合語を分解する (公式の項目名・固有名詞なら「」で囲む)',
     test: (line) => matchAll(line, new RegExp(`[${KANJI}]{6,}`, 'g')),
   },
   {
@@ -87,9 +87,10 @@ const rules = [
     message: '1 文が長い。「。」で切って 1 文 1 メッセージにする',
     // 規約の目安は 1 文 50〜60 文字。その 2 倍を超えたものだけを違反とし、
     // 列挙を含む文が毎回引っかかるのを避ける。
+    // URL、Markdown リンクの遷移先、HTML タグは規約 2-1 の例外として長さから除く。
     test: (line) => {
       const hits = [];
-      for (const sentence of splitSentences(line)) {
+      for (const sentence of splitSentences(stripUrlsAndTags(line))) {
         if (sentence.trim().length > 120) hits.push(sentence.trim().slice(0, 24));
       }
       return hits;
@@ -100,11 +101,12 @@ const rules = [
     section: '2-1',
     message: '節をつなぐ読点が 1 文に 3 個以上ある。文を分けるか、並列する項目を箇条書きにする',
     // 「稼働しており、」のように、ひらがなで終わる節の後の読点だけを数える。
-    // 「メール、Slack、」のような名詞の列挙は数えない。
+    // 「メール、Slack、」のような名詞の列挙や、丸括弧の補足内の読点は数えない。
     test: (line) => {
       const hits = [];
       for (const sentence of splitSentences(line)) {
-        const clauses = sentence.split('、').slice(0, -1).filter((seg) => /[ぁ-ゟ]$/.test(seg));
+        const body = sentence.replace(/\([^()]*\)/g, '');
+        const clauses = body.split('、').slice(0, -1).filter((seg) => /[ぁ-ゟ]$/.test(seg));
         if (clauses.length >= 3) hits.push(sentence.trim().slice(0, 24));
       }
       return hits;
@@ -151,13 +153,28 @@ const documentRules = [
     id: 'list-depth',
     section: '1-8',
     message: '箇条書きのネストは 2 階層まで',
+    // インデント幅の絶対値ではなく、直前の親リストからの階層数で判定する。
+    // 4 スペース下げた 2 階層目や、番号付きリスト配下の 2 階層目を誤検出しない。
     test: (lines) => {
       const hits = [];
-      lines.forEach(({ text, no, inCode }) => {
-        if (inCode) return;
-        const m = text.match(/^(\s+)[-*+] /);
-        if (m && m[1].length >= 4) hits.push({ line: no, found: text.trim().slice(0, 24) });
-      });
+      const stack = [];
+      for (const { text, no, inCode } of lines) {
+        if (inCode || /^#{1,6} /.test(text) || !text.trim()) {
+          stack.length = 0;
+          continue;
+        }
+        const m = text.match(/^(\s*)(?:[-*+]|\d+\.) /);
+        if (!m) {
+          if (!/^\s+/.test(text)) stack.length = 0;
+          continue;
+        }
+        const indent = m[1].replace(/\t/g, '  ').length;
+        while (stack.length > 0 && stack[stack.length - 1] >= indent) {
+          stack.pop();
+        }
+        stack.push(indent);
+        if (stack.length >= 3) hits.push({ line: no, found: text.trim().slice(0, 24) });
+      }
       return hits;
     },
   },
@@ -251,6 +268,14 @@ function endingStyle(text) {
 // 「。」で切る。ただしコード中のピリオドは対象外なので全角句点だけを見る。
 function splitSentences(line) {
   return line.split('。');
+}
+
+// URL、Markdown リンクの遷移先、HTML タグを取り除く。リンクの表示文字列は残す。
+function stripUrlsAndTags(line) {
+  return line
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/<[^>]+>/g, '')
+    .replace(/https?:\/\/\S+/g, '');
 }
 
 module.exports = { rules, documentRules, SKIP_LINE, stripQuoted };
