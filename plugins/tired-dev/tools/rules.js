@@ -76,6 +76,20 @@ const rules = [
     test: (line) => matchAll(line, /[（）]/g),
   },
   {
+    id: 'long-paren',
+    section: '2-7',
+    message: '長い補足を括弧に詰め込まず、別の文に分ける',
+    // URL や Markdown リンクの遷移先を除いたうえで、35 文字以上の括弧書きだけを拾う。
+    test: (line) => matchAll(stripUrlsAndTags(line), /\([^()]{35,}\)/g),
+  },
+  {
+    id: 'slash-dump',
+    section: '1-6',
+    message: '4 項目以上の値をスラッシュで並べず、表にする',
+    // ファイルパス (a/b/c/d) を巻き込まないよう、前後に空白のあるスラッシュ区切りだけを拾う。
+    test: (line) => matchAll(stripUrlsAndTags(line), /[^\s/]+(?:\s+\/\s+[^\s/]+){3,}/g),
+  },
+  {
     id: 'double-negative',
     section: '5-7',
     message: '二重否定を肯定形に直す',

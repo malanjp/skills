@@ -75,6 +75,27 @@ test('全角の丸括弧を検出する', () => {
   assert.deepEqual(lintText('対象は 3 件 (未確認) である。'), []);
 });
 
+test('文中の長い括弧書きを検出する', () => {
+  assert.ok(
+    ruleIds('3 件は新しいインスタンス (AUTOSCALING による起動で立ち上げに約 8 秒から 9 秒ほどかかる状態) に当たりました。').includes(
+      'long-paren',
+    ),
+  );
+  assert.ok(!ruleIds('3 件は新しいインスタンス (起動待ち 8 秒) に当たりました。').includes('long-paren'));
+  // Markdown リンクや URL は対象外にする。
+  assert.ok(
+    !ruleIds(
+      `詳細は [公式ドキュメント](https://example.com/${'very-long-path-segment/'.repeat(4)}) を確認します。`,
+    ).includes('long-paren'),
+  );
+});
+
+test('4 項目以上のスラッシュ区切りを検出する', () => {
+  assert.ok(ruleIds('結果は 1,743 / 1,674 / 232 / 14.7 です。').includes('slash-dump'));
+  assert.ok(!ruleIds('対象は dev / staging / prod です。').includes('slash-dump'));
+  assert.ok(!ruleIds('パスは apps/backend/src/auth/service.ts です。').includes('slash-dump'));
+});
+
 test('比喩の動詞を検出する', () => {
   assert.ok(ruleIds('失敗した処理を再試行に回す。').includes('jargon'));
   assert.ok(ruleIds('設定を実装に落とし込む。').includes('jargon'));
