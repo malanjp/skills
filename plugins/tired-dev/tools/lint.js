@@ -64,7 +64,7 @@ function lintText(text, file = '<stdin>') {
     if (inCode || SKIP_LINE.test(line) || !line.trim()) continue;
     const target = stripQuoted(line);
     for (const rule of rules) {
-      for (const found of rule.test(target)) {
+      for (const found of rule.test(target, line)) {
         findings.push({ file, line: no, rule: rule.id, section: rule.section, message: rule.message, found });
       }
     }

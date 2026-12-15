@@ -11,11 +11,15 @@
 // 本文行だけを見る規則が使う判定。コードブロックと表と引用は対象外にする。
 const SKIP_LINE = /^(\s*\||\s*>|\s*```)/;
 
+const QUOTED_RE = /[「『][^」』]*[」』]/g;
+const PAREN_ITEM_SRC = '[^。、,\\n]{1,20}[(\\uff08][^()\\uff08\\uff09\\n]{2,}[)\\uff09]';
+const PAREN_LIST_RE = new RegExp(`(?:${PAREN_ITEM_SRC}[、,]\\s*){2,}${PAREN_ITEM_SRC}`, 'g');
+
 // 著者自身の表現だけを見るため、判定の前に次を取り除く。
 //   インラインコード: `foo.ts` — 識別子を漢字連結や矢印として数えない
 //   カギかっこ: 「多くの」 — 禁止語を引用して説明する文を違反にしない
 function stripQuoted(line) {
-  return line.replace(/`[^`]*`/g, ' ').replace(/[「『][^」』]*[」』]/g, ' ');
+  return line.replace(/`[^`]*`/g, ' ').replace(QUOTED_RE, ' ');
 }
 
 const KANJI = '\\u4e00-\\u9fff';
@@ -34,8 +38,44 @@ const rules = [
     test: (line) =>
       matchAll(
         line,
-        /正典|正本|写経|書き写し|追補チケット|直下流|バイト一致|ゲートなし|透過合成|変異|保存形|負のコントロール|配備|登録表|退避する|ラチェット|楔|包括的|堅牢|シームレス|効か[せすなれ]|効[いきくけ]|落とし込|握(?!りつぶ)(?:る|り|って)|噛み合わ|擦り合わ|に回す|に回し|(?<![本出製活A-Za-z0-9 ])版(?![権画])/g,
+        /正典|正本|写経|書き写し|追補チケット|直下流|バイト一致|ゲートなし|透過合成|変異|保存形|負のコントロール|配備|登録表|退避する|ラチェット|楔|包括的|堅牢|シームレス|ガードレール|足場|相乗り|浮き彫り|担保(?:する|し|さ|でき)|効か[せすなれ]|効[いきくけ]|落とし込|握(?!りつぶ)(?:る|り|って)|噛み合わ|擦り合わ|に回す|に回し|(?<![本出製活A-Za-z0-9 ])版(?![権画])/g,
       ),
+  },
+  {
+    id: 'verbose-phrase',
+    section: '2-3',
+    message: '冗長な表現を簡潔な動詞や「〜です」に言い換える',
+    // 「〜となります」は「件数が 0 となりました」のような状態変化の誤検出を避けるため、
+    // 機械判定では「〜となっております」と「〜ということです」に絞る。
+    test: (line) =>
+      matchAll(
+        line,
+        /することができ(?:ます|る|た|ない|ません)|を行(?:う|い|っ|わ|え)|を実施(?:する|し|さ)|となっており(?:ます|ました)|ということ(?:です|になります)/g,
+      ),
+  },
+  {
+    id: 'signpost',
+    section: '1-5',
+    message: '「次のとおりです」「以下で説明します」などの予告句を削り、本文や表へ直接入る',
+    test: (line) =>
+      matchAll(
+        line,
+        /(?:次の|以下の)(?:(?:とおり|通り)(?:です|になります)?|ようになります)[。:：]|以下(?:で|に)(?:説明|まとめ|整理|記載)します。/g,
+      ),
+  },
+  {
+    id: 'em-dash',
+    section: '2-4',
+    message: 'ダッシュ (—) で文をつながず、句点や別の文に分ける',
+    // 行末の空欄記号 (「- 値: —」など) は除外し、文中の接続だけを拾う。
+    test: (line) => matchAll(line, /(?<![:：]\s)(?:—|――)(?!\s*$)/g),
+  },
+  {
+    id: 'decorative-emoji',
+    section: '2-4',
+    message: '装飾目的の絵文字を使わず、文字だけで伝える',
+    // U+FE0F を文字クラスの外に出し、対象外の絵文字への誤検出と 2 重検出を防ぐ。
+    test: (line) => matchAll(line, /(?:[🚀💡🔥✨🎯📌🔍📝🎉👍👉⚡📊🔧✅]|[🛠⚠]\uFE0F?)/gu),
   },
   {
     id: 'vague-quantifier',
@@ -79,8 +119,12 @@ const rules = [
     id: 'long-paren',
     section: '2-7',
     message: '長い補足を括弧に詰め込まず、別の文に分ける',
-    // URL や Markdown リンクの遷移先を除いたうえで、35 文字以上の括弧書きだけを拾う。
-    test: (line) => matchAll(stripUrlsAndTags(line), /\([^()]{35,}\)/g),
+    // URL や Markdown リンクの遷移先、外側の引用 (「...」) を除いたうえで、
+    // 半角・全角どちらでも 35 文字以上の括弧書きを拾う。
+    // 括弧の中にカギかっこ付きのチケットタイトル等を丸ごと埋め込む例も拾うため、
+    // 括弧の内側の「...」は削らずに長さを測る。
+    test: (_line, rawLine = _line) =>
+      matchAll(stripUrlsAndTags(stripOuterQuotes(rawLine)), /[(\uff08][^()\uff08\uff09]{35,}[)\uff09]/g),
   },
   {
     id: 'slash-dump',
@@ -136,8 +180,66 @@ const rules = [
   {
     id: 'arrow-note',
     section: '2-4',
-    message: '矢印の走り書きをやめ、完全な文にする',
-    test: (line) => matchAll(line, /[^\s`]+\.[a-z]{2,4}(?::\d+)?\s*[←→]/g),
+    message: '矢印の走り書きや連鎖をやめ、完全な文にする',
+    // ファイル名直後の矢印、行頭の矢印、長い節を含む矢印連鎖、
+    // 右側が状態メモ (「〜待ち」「〜残り」など) で終わる矢印つなぎを拾う。
+    // 「staging → production」「pending → running → done」のような短い方向・遷移表記は対象外にする。
+    test: (line) => {
+      const hits = matchAll(
+        line,
+        /[^\s`]+\.[a-z]{2,4}(?::\d+)?\s*[←→]|^\s*[←→]|[ \u3000][←→][ \u3000][^。\n]{2,}(?:待ち|残り|見込み|段階)\s*$/g,
+      );
+      if (hits.length > 0) return hits;
+      const parts = line.split(/[←→]/);
+      if (
+        parts.length >= 3 &&
+        parts.slice(1).some((p) => {
+          const s = p.trim().replace(/。$/, '');
+          return /[。、]/.test(s) || s.split(/\s+/)[0].length >= 10;
+        })
+      ) {
+        return [line.trim().slice(0, 24)];
+      }
+      return [];
+    },
+  },
+  {
+    id: 'symbol-heading',
+    section: '2-4',
+    message: '「■」などの記号を見出しに使わず、Markdown の見出し (## や ###) を使う',
+    test: (line) => matchAll(line, /^\s*[■□◆●▼]\s*\S+/g),
+  },
+  {
+    id: 'paren-list',
+    section: '1-6',
+    message: '「名称 (補足)」を 3 件以上 1 行に並べず、表か箇条書きに分ける',
+    test: (_line, rawLine = _line) =>
+      matchAll(stripUrlsAndTags(stripOuterQuotes(rawLine)), PAREN_LIST_RE),
+  },
+  {
+    id: 'id-overload',
+    section: '2-5',
+    message: '1 文に識別子を 4 個以上並べず、要約 1 文と箇条書き・表に分ける',
+    // 規約の目安は 1 文に 2 個まで。3 個は許容し、4 個以上を違反にする。
+    // 記号 1〜2 文字の説明 (`—`、`→`、`##` など) は識別子ではないため 3 文字以上だけを数える。
+    // コード内の句点で文分割が壊れないよう、先にインラインコードをプレースホルダへ退避する。
+    test: (_line, rawLine = _line) => {
+      const codes = [];
+      const masked = rawLine.replace(/`([^`\n]+)`/g, (m, inner) => {
+        const idx = codes.length;
+        codes.push(inner.length >= 3 ? m : '');
+        return `\x00C${idx}\x00`;
+      });
+      const cleaned = stripQuotesKeepCode(masked);
+      const hits = [];
+      for (const sentence of splitSentences(cleaned)) {
+        const found = [...sentence.matchAll(/\x00C(\d+)\x00/g)]
+          .map((m) => codes[Number(m[1])])
+          .filter(Boolean);
+        if (found.length >= 4) hits.push(found.slice(0, 4).join(' ').slice(0, 24));
+      }
+      return hits;
+    },
   },
 ];
 
@@ -214,6 +316,52 @@ const documentRules = [
     },
   },
   {
+    id: 'dense-bullet',
+    section: '1-8',
+    message: '箇条書き 1 項目に 3 文以上詰め込まず、見出しと段落に分ける',
+    // 単一行の 3 文詰め込みと、インデント継続行で折り返した 3 文以上の箇条書きをどちらも拾う。
+    // 末尾の丸括弧補足 (例: 「2 文目です。(補足)」) は独立した文として数えない。
+    test: (lines) => {
+      const hits = [];
+      let current = null;
+      const flush = () => {
+        if (!current) return;
+        const body = stripQuoted(current.text).replace(/[(（][^()（）]*[)）]\s*$/, '');
+        const sentences = splitSentences(body).filter((s) => s.trim().length > 0);
+        if (sentences.length >= 3) {
+          hits.push({ line: current.no, found: current.first.slice(0, 24) });
+        }
+        current = null;
+      };
+      for (const { text, no, inCode } of lines) {
+        if (inCode || !text.trim() || /^#{1,6} /.test(text) || SKIP_LINE.test(text)) {
+          flush();
+          continue;
+        }
+        const m = text.match(/^(\s*)(?:[-*+])\s+(.+)$/);
+        if (m) {
+          flush();
+          current = { no, indent: m[1].length, first: m[2].trim(), text: m[2].trim() };
+          continue;
+        }
+        if (/^\s*\d+\.\s+/.test(text)) {
+          flush();
+          continue;
+        }
+        if (current) {
+          const cont = text.match(/^(\s+)(\S.*)$/);
+          if (cont && cont[1].length > current.indent) {
+            current.text += ` ${cont[2].trim()}`;
+            continue;
+          }
+          flush();
+        }
+      }
+      flush();
+      return hits;
+    },
+  },
+  {
     id: 'bluf-missing',
     section: '1-1',
     message: '冒頭に結論を置く。H1 の直後 3 行以内に本文がない',
@@ -282,6 +430,47 @@ function endingStyle(text) {
 // 「。」で切る。ただしコード中のピリオドは対象外なので全角句点だけを見る。
 function splitSentences(line) {
   return line.split('。');
+}
+
+// 括弧の外側にある引用 (「...」や『...』) とインラインコードだけを省く。
+// 括弧の内側にある「...」(チケットタイトルの埋め込みなど) はそのまま残す。
+function stripOuterQuotes(line) {
+  let out = '';
+  let parenDepth = 0;
+  let inQuote = null;
+  let inCode = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    if (inCode) {
+      if (ch === '`') inCode = false;
+      continue;
+    }
+    if (inQuote) {
+      if ((inQuote === '「' && ch === '」') || (inQuote === '『' && ch === '』')) {
+        inQuote = null;
+        out += ' ';
+      }
+      continue;
+    }
+    if (ch === '`') {
+      inCode = true;
+      out += ' ';
+      continue;
+    }
+    if (parenDepth === 0 && (ch === '「' || ch === '『')) {
+      inQuote = ch;
+      continue;
+    }
+    if (ch === '(' || ch === '（') parenDepth += 1;
+    else if ((ch === ')' || ch === '）') && parenDepth > 0) parenDepth -= 1;
+    out += ch;
+  }
+  return out;
+}
+
+// カギかっこ引用だけを取り除き、インラインコードは残す (id-overload 用)。
+function stripQuotesKeepCode(line) {
+  return line.replace(QUOTED_RE, ' ');
 }
 
 // URL、Markdown リンクの遷移先、HTML タグを取り除く。リンクの表示文字列は残す。

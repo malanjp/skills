@@ -81,12 +81,66 @@ test('文中の長い括弧書きを検出する', () => {
       'long-paren',
     ),
   );
+  assert.ok(
+    ruleIds('注文登録の再送の改修（PR #123「決済の注文情報登録を、結果不明のエラー後に同じ注文で再送しない」）は確認待ちです。').includes(
+      'long-paren',
+    ),
+  );
   assert.ok(!ruleIds('3 件は新しいインスタンス (起動待ち 8 秒) に当たりました。').includes('long-paren'));
+  assert.ok(!ruleIds('「注文登録の再送の改修 (PR #123 で結果不明のエラー後に同じ注文で再送しないようにする変更)」を引用します。').includes('long-paren'));
   // Markdown リンクや URL は対象外にする。
   assert.ok(
     !ruleIds(
       `詳細は [公式ドキュメント](https://example.com/${'very-long-path-segment/'.repeat(4)}) を確認します。`,
     ).includes('long-paren'),
+  );
+});
+
+test('矢印の走り書きと記号見出しを検出する', () => {
+  assert.ok(ruleIds('課題の修正 → レビュー待ち → 判定を直す見込み').includes('arrow-note'));
+  assert.ok(ruleIds('　→ 外部サービス側は回答済み。').includes('arrow-note'));
+  assert.ok(ruleIds('ISSUE-123 → 担当者の再試行の結果待ち').includes('arrow-note'));
+  assert.ok(ruleIds('foo.ts:10 ← 合成が無い').includes('arrow-note'));
+  assert.ok(!ruleIds('A社→B社の注文キャンセルを確認します。').includes('arrow-note'));
+  assert.ok(!ruleIds('デプロイ先は staging → production です。').includes('arrow-note'));
+  assert.ok(!ruleIds('A社 → B社 の連携を確認します。').includes('arrow-note'));
+  assert.ok(!ruleIds('A社 → B社の注文確認を進めます。').includes('arrow-note'));
+  assert.ok(!ruleIds('staging → 本番環境へのデプロイを確認しました。').includes('arrow-note'));
+  assert.ok(!ruleIds('状態は pending → running → done と遷移します。').includes('arrow-note'));
+  assert.ok(ruleIds('■ 本番稼働までに解決が要る課題').includes('symbol-heading'));
+  assert.ok(!ruleIds('## 本番稼働までに解決が要る課題').includes('symbol-heading'));
+});
+
+test('括弧付き 1 行羅列・長文箇条書き・識別子過多を検出する', () => {
+  assert.ok(
+    ruleIds('読み込みコストは jsdom (57 ms)、pubsub (28 ms)、Secret Manager (20 ms) が大きいです。').includes(
+      'paren-list',
+    ),
+  );
+  assert.ok(!ruleIds('対象は staging (検証) と prod (本番) です。').includes('paren-list'));
+  assert.ok(
+    !ruleIds('AWS (ECS) 上の DB (PostgreSQL) に接続し、CI (GitHub Actions) で検証します。').includes('paren-list'),
+  );
+  assert.ok(
+    ruleIds('- 1 文目です。2 文目です。3 文目です。').includes('dense-bullet'),
+  );
+  assert.ok(
+    ruleIds(['- 1 文目です。', '  2 文目です。', '  3 文目です。'].join('\n')).includes('dense-bullet'),
+  );
+  assert.ok(!ruleIds('- 1 文目です。2 文目です。').includes('dense-bullet'));
+  assert.ok(!ruleIds('- 1 文目です。2 文目です。(補足)').includes('dense-bullet'));
+  assert.ok(
+    !ruleIds(['- 1 文目です。', '  2 文目です。'].join('\n')).includes('dense-bullet'),
+  );
+  assert.ok(
+    ruleIds('変更対象は `a.ts`、`b.ts`、`c.ts`、`d.ts` の 4 ファイルです。').includes('id-overload'),
+  );
+  assert.ok(!ruleIds('変更対象は `a.ts`、`b.ts`、`c.ts` の 3 ファイルです。').includes('id-overload'));
+  assert.ok(!ruleIds('変更対象は `a.ts` と `b.ts` の 2 ファイルです。').includes('id-overload'));
+  assert.ok(
+    !ruleIds('`echo 完了。` と `a.ts` と `b.ts` を確認します。`c.ts` と `d.ts` は次で確認します。').includes(
+      'id-overload',
+    ),
   );
 });
 
@@ -100,7 +154,53 @@ test('比喩の動詞を検出する', () => {
   assert.ok(ruleIds('失敗した処理を再試行に回す。').includes('jargon'));
   assert.ok(ruleIds('設定を実装に落とし込む。').includes('jargon'));
   assert.ok(ruleIds('関係者と仕様を擦り合わせる。').includes('jargon'));
+  assert.ok(ruleIds('テストで整合性を担保する。').includes('jargon'));
+  assert.ok(ruleIds('既存の認証に相乗りする。').includes('jargon'));
+  assert.ok(ruleIds('自動検査のガードレールを置く。').includes('jargon'));
+  assert.ok(ruleIds('仮の足場を組んでから移行する。').includes('jargon'));
+  assert.ok(ruleIds('課題が浮き彫りになった。').includes('jargon'));
   assert.deepEqual(lintText('失敗した処理を再試行する。'), []);
+  assert.deepEqual(lintText('下準備を終えてから移行する。'), []);
+  assert.deepEqual(lintText('自動検査を追加する。'), []);
+  assert.deepEqual(lintText('既存の認証を流用する。'), []);
+  assert.deepEqual(lintText('課題が明らかになった。'), []);
+});
+
+test('冗長表現を検出する', () => {
+  assert.ok(ruleIds('設定を変更することができます。').includes('verbose-phrase'));
+  assert.ok(ruleIds('ビルドを実行し、テストを行う。').includes('verbose-phrase'));
+  assert.ok(ruleIds('本番で検証を実施します。').includes('verbose-phrase'));
+  assert.ok(ruleIds('結果はエラーとなっております。').includes('verbose-phrase'));
+  assert.ok(ruleIds('ログイン先が違うということです。').includes('verbose-phrase'));
+  assert.deepEqual(lintText('設定を変更できます。'), []);
+  assert.deepEqual(lintText('本番で検証します。'), []);
+  assert.deepEqual(lintText('結果はエラーです。'), []);
+  assert.deepEqual(lintText('件数が 0 となりました。'), []);
+  assert.deepEqual(lintText('「〜を行う」は使わない。'), []);
+});
+
+test('予告句を検出する', () => {
+  assert.ok(ruleIds('確認結果は次のとおりです。').includes('signpost'));
+  assert.ok(ruleIds('原因は以下の通りです:').includes('signpost'));
+  assert.ok(ruleIds('詳細を以下で説明します。').includes('signpost'));
+  assert.deepEqual(lintText('確認結果は 3 件とも成功でした。'), []);
+  assert.deepEqual(lintText('次の手順で環境を初期化します。'), []);
+  assert.deepEqual(lintText('「次のとおりです」は削る。'), []);
+});
+
+test('地の文のダッシュと装飾絵文字を検出する', () => {
+  assert.ok(ruleIds('この設定は — 影響が大きいため — 後で変えます。').includes('em-dash'));
+  assert.ok(!ruleIds('| 項目 | — |').includes('em-dash'));
+  assert.ok(!ruleIds('- 備考: —').includes('em-dash'));
+  assert.ok(!ruleIds('「—」を空欄の記号に使う。').includes('em-dash'));
+  assert.ok(!ruleIds('ダッシュ (`—`) は使わない。').includes('em-dash'));
+  assert.ok(ruleIds('🚀 デプロイを完了しました。').includes('decorative-emoji'));
+  assert.ok(ruleIds('✅ テストは全件通りました。').includes('decorative-emoji'));
+  assert.equal(lintText('⚠️ 注意が必要です。').filter((f) => f.rule === 'decorative-emoji').length, 1);
+  assert.equal(lintText('🛠️ メンテナンス中です。').filter((f) => f.rule === 'decorative-emoji').length, 1);
+  assert.ok(!ruleIds('ℹ️ 補足情報です。').includes('decorative-emoji'));
+  assert.ok(!ruleIds('➡️ 次のページへ進みます。').includes('decorative-emoji'));
+  assert.deepEqual(lintText('デプロイを完了しました。'), []);
 });
 
 test('漢字の連結を検出する', () => {
