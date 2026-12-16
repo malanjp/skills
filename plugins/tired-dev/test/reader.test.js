@@ -9,9 +9,24 @@ const { makeConfigDir, runHook } = require('./helpers');
 const { extractTexts } = require('../hooks/linear-lint');
 
 const FAKE = path.join(__dirname, '..', 'test-fixtures', 'fake-claude.js');
-const PARAGRAPH = '公開済みのバージョンが無いワークフローは、status の変更だけでは有効にできないようにします。';
-const BODY = `## 目的\n\n${PARAGRAPH.repeat(5)}\n`;
-const LINT_BODY = `## 目的\n\n${PARAGRAPH.repeat(5)}\n規約の正本を参照してください。\n`;
+const BODY = [
+  '## 目的',
+  '',
+  '公開済みのバージョンが無いワークフローは、status の変更だけでは有効にできないようにします。',
+  '実行時に参照する定義が存在せず、起動直後にエラーになるためです。',
+  '',
+  '## 変更内容',
+  '',
+  'API の検証処理に公開済みバージョンの有無を確認する条件を足しました。',
+  '既存の有効なワークフローには影響ありません。',
+  '単体テストと結合テストで境界ケースを確認済みです。',
+  '',
+  '## 影響範囲',
+  '',
+  '管理画面の保存ボタンは、公開済みバージョンが 0 件の間だけ無効になります。',
+  '',
+].join('\n');
+const LINT_BODY = `${BODY}規約の正本を参照してください。\n`;
 
 function output(findings) {
   return JSON.stringify({ is_error: false, structured_output: { findings } });

@@ -370,6 +370,120 @@ test('summarize は規則ごとの件数を返す', () => {
   assert.equal(byRule['vague-quantifier'], 2);
 });
 
+test('太字の単独行を擬似見出しとして検出する', () => {
+  assert.ok(ruleIds('**今の状態:**').includes('bold-heading'));
+  assert.ok(ruleIds('**確かめられなかったこと**').includes('bold-heading'));
+  assert.ok(ruleIds('**残っている確認**:').includes('bold-heading'));
+  // 句点を含む強調結論文や通常の見出しは対象外にする。
+  assert.ok(!ruleIds('**期待どおり動いたのは 6 件です。**').includes('bold-heading'));
+  assert.ok(!ruleIds('## 今の状態').includes('bold-heading'));
+  assert.ok(!ruleIds('**お願い:** 確認してください。').includes('bold-heading'));
+});
+
+test('全項目が太字ラベル付きの 3 項目以上の箇条書きを検出する', () => {
+  const allColonOut = [
+    '- **変更内容**: API の応答を直しました。',
+    '- **確認したこと**: 単体テストが通りました。',
+    '- **残っていること**: 本番反映を待っています。',
+  ].join('\n');
+  const allColonIn = [
+    '- **変更内容:** API の応答を直しました。',
+    '- **確認したこと:** 単体テストが通りました。',
+    '- **残っていること:** 本番反映を待っています。',
+  ].join('\n');
+  const twoOnly = [
+    '- **変更内容**: API の応答を直しました。',
+    '- **確認したこと**: 単体テストが通りました。',
+  ].join('\n');
+  const partial = [
+    '- **変更内容**: API の応答を直しました。',
+    '- 単体テストが通りました。',
+    '- 本番反映を待っています。',
+  ].join('\n');
+  assert.ok(ruleIds(allColonOut).includes('bold-label-list'));
+  assert.ok(ruleIds(allColonIn).includes('bold-label-list'));
+  assert.ok(!ruleIds(twoOnly).includes('bold-label-list'));
+  assert.ok(!ruleIds(partial).includes('bold-label-list'));
+});
+
+test('表の 1 セルへの 3 文以上や長文の詰め込みを検出する', () => {
+  const threeSentences = [
+    '| 対象 | 結果 |',
+    '|---|---|',
+    '| 注文連携 | 確認済み。登録は正常。減らす編集だけ不具合あり |',
+  ].join('\n');
+  const longCell = [
+    '| 区分 | PR |',
+    '|---|---|',
+    '| 確認済み | ' + 'あ'.repeat(105) + ' |',
+  ].join('\n');
+  const concise = [
+    '| 対象 | 結果 |',
+    '|---|---|',
+    '| 注文連携 | 正常に反映しました。再送しても二重になりません |',
+  ].join('\n');
+  const linkRich = [
+    '| 対象 | PR |',
+    '|---|---|',
+    '| 確認済み | [#8303](https://github.com/example/repo/pull/8303)、[#8304](https://github.com/example/repo/pull/8304) |',
+  ].join('\n');
+  const quotedCell = [
+    '| 対象 | 結果 |',
+    '|---|---|',
+    '| エラー文言 | 「失敗しました。再試行してください。サポートへ連絡してください。」を表示 |',
+  ].join('\n');
+  assert.ok(ruleIds(threeSentences).includes('dense-table-cell'));
+  assert.ok(ruleIds(longCell).includes('dense-table-cell'));
+  assert.ok(!ruleIds(concise).includes('dense-table-cell'));
+  assert.ok(!ruleIds(linkRich).includes('dense-table-cell'));
+  assert.ok(!ruleIds(quotedCell).includes('dense-table-cell'));
+});
+
+test('スレッド運用や文章チェックの内輪語を検出する', () => {
+  assert.ok(ruleIds('確認結果は親スレッドに報告しました。').includes('agent-jargon'));
+  assert.ok(ruleIds('残りの確認は依頼元のスレッドで行います。').includes('agent-jargon'));
+  assert.ok(ruleIds('自動の文章チェックが表現を指摘しました。').includes('agent-jargon'));
+  assert.ok(!ruleIds('「親スレッド」という語は本文に出しません。').includes('agent-jargon'));
+});
+
+test('同じ文末の 3 連続と 1 段落 5 文以上の塊を検出する', () => {
+  const sameEnding = [
+    '一覧を確認します。',
+    '設定を更新します。',
+    '結果を報告します。',
+  ].join('\n');
+  const variedEnding = [
+    '一覧を確認しました。',
+    '設定を更新します。',
+    '結果は問題ありません。',
+  ].join('\n');
+  const fiveSentences = [
+    '1 文目です。',
+    '2 文目を書きます。',
+    '3 文目を確認しました。',
+    '4 文目は未確認です。',
+    '5 文目で対応します。',
+  ].join('\n');
+  const splitParagraphs = [
+    '1 文目です。',
+    '2 文目を書きます。',
+    '3 文目を確認しました。',
+    '',
+    '4 文目は未確認です。',
+    '5 文目で対応します。',
+  ].join('\n');
+  const mixedMashita = [
+    '一覧を確認しました。',
+    '値が 3 件に変わりました。',
+    'テストが通りました。',
+  ].join('\n');
+  assert.ok(ruleIds(sameEnding).includes('same-ending-run'));
+  assert.ok(ruleIds(mixedMashita).includes('same-ending-run'));
+  assert.ok(!ruleIds(variedEnding).includes('same-ending-run'));
+  assert.ok(ruleIds(fiveSentences).includes('long-paragraph'));
+  assert.ok(!ruleIds(splitParagraphs).includes('long-paragraph'));
+});
+
 test('規約本体は自身のチェックを通る', () => {
   for (const rel of ['SKILL.md', 'rules/anchor.md', 'README.md']) {
     const text = fs.readFileSync(path.join(PLUGIN_ROOT, rel), 'utf8');

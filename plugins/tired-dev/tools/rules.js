@@ -210,6 +210,29 @@ const rules = [
     test: (line) => matchAll(line, /^\s*[■□◆●▼]\s*\S+/g),
   },
   {
+    id: 'bold-heading',
+    section: '2-4',
+    message: '太字の単独行を見出し代わりにせず、Markdown の見出し (## や ###) を使う',
+    // 40 文字以下かつ句点を含まない太字の単独行だけを擬似見出しとして拾う。
+    // 強調された 1 文の結論 (「**〜しました。**」) は対象外にする。
+    test: (line) => {
+      const t = line.trim();
+      const m = t.match(/^\*\*([^*\n]{1,40})\*\*[:：]?$/);
+      if (m && !m[1].includes('。')) return [t.slice(0, 24)];
+      return [];
+    },
+  },
+  {
+    id: 'agent-jargon',
+    section: '6-2',
+    message: 'スレッド運用や文章チェックなど AI の実行都合を本文に残さない',
+    test: (line) =>
+      matchAll(
+        line,
+        /親スレッド|依頼元のスレッド|担当スレッド|別スレッド|このスレッド|自動の文章チェック|文章チェックのフック/g,
+      ),
+  },
+  {
     id: 'paren-list',
     section: '1-6',
     message: '「名称 (補足)」を 3 件以上 1 行に並べず、表か箇条書きに分ける',
@@ -362,6 +385,100 @@ const documentRules = [
     },
   },
   {
+    id: 'bold-label-list',
+    section: '2-4',
+    message: '箇条書きの全項目に太字ラベルを並べず、普通の文か見出し・表に分ける',
+    // 3 項目以上連続する箇条書きで、すべての項目が「**ラベル**:」または「**ラベル:**」で始まる並びを拾う。
+    test: (lines) => {
+      const hits = [];
+      for (const block of listBlocks(lines)) {
+        if (block.length < 3) continue;
+        if (block.every((item) => LABELLED.test(item.text))) {
+          hits.push({ line: block[0].no, found: `${block.length} 項目すべてが太字ラベル付き` });
+        }
+      }
+      return hits;
+    },
+  },
+  {
+    id: 'dense-table-cell',
+    section: '1-6',
+    message: '表の 1 セルに長文や 3 文以上を詰め込まず、詳しい説明は本文へ分ける',
+    // 区切り行 (|---|) の後に続くデータ行だけを見る。URL、リンク遷移先、インラインコードは長さから除く。
+    test: (lines) => {
+      const hits = [];
+      let inTable = false;
+      for (const { text, no, inCode } of lines) {
+        if (inCode || !/^\s*\|/.test(text)) {
+          inTable = false;
+          continue;
+        }
+        if (/^\s*\|[\s\-:|]+\|\s*$/.test(text)) {
+          inTable = true;
+          continue;
+        }
+        if (!inTable) continue;
+        const cells = text.trim().replace(/^\|/, '').replace(/\|$/, '').split('|');
+        for (const raw of cells) {
+          const visible = stripUrlsAndTags(raw).replace(/`[^`]*`/g, 'X').trim();
+          const sentences = splitSentences(stripQuoted(visible)).filter((s) => s.trim().length > 0);
+          if (sentences.length >= 3 || visible.length >= 100) {
+            hits.push({ line: no, found: visible.slice(0, 24) });
+            break;
+          }
+        }
+      }
+      return hits;
+    },
+  },
+  {
+    id: 'same-ending-run',
+    section: '2-1',
+    message: '同じ文末を 3 文以上続けず、言い回しを変える',
+    // 同じ段落内で、同じ文末表現 (〜します、〜ました、〜です等) が 3 文連続した場合を拾う。
+    test: (lines) => {
+      const hits = [];
+      for (const para of proseParagraphs(lines)) {
+        const sentences = splitSentences(stripQuoted(para.text))
+          .map((s) => s.trim())
+          .filter(Boolean);
+        let run = 1;
+        let prev = null;
+        for (let i = 0; i < sentences.length; i += 1) {
+          const kind = sentenceEnding(sentences[i]);
+          if (kind && kind === prev) {
+            run += 1;
+            if (run === 3) {
+              hits.push({ line: para.start, found: `「〜${kind}」が 3 文連続` });
+            }
+          } else {
+            run = 1;
+            prev = kind;
+          }
+        }
+      }
+      return hits;
+    },
+  },
+  {
+    id: 'long-paragraph',
+    section: '5-1',
+    message: '1 段落に 5 文以上詰め込まず、主題の切れ目で空行を入れて分ける',
+    // 規約の目安は 1 段落 2〜3 文。5 文以上を塊として検出する。
+    test: (lines) => {
+      const hits = [];
+      for (const para of proseParagraphs(lines)) {
+        const sentences = splitSentences(stripQuoted(para.text))
+          .map((s) => s.trim())
+          .filter(Boolean);
+        if (sentences.length >= 5) {
+          hits.push({ line: para.start, found: `1 段落に ${sentences.length} 文` });
+        }
+      }
+      return hits;
+    },
+  },
+  {
     id: 'bluf-missing',
     section: '1-1',
     message: '冒頭に結論を置く。H1 の直後 3 行以内に本文がない',
@@ -382,9 +499,9 @@ function matchAll(line, re) {
   return (line.match(re) || []).map((s) => s.slice(0, 24));
 }
 
-// 「**事実**: 〜」のように、ラベルと値を並べた項目を見分ける。
+// 「**事実**: 〜」や「**事実:** 〜」のように、ラベルと値を並べた項目を見分ける。
 // 規約 1-3 が求める情報種別の分離はこの形になるため、文末の統一は求めない。
-const LABELLED = /^\*\*[^*]+\*\*\s*[:：]/;
+const LABELLED = /^\*\*[^*\n]+\*\*\s*[:：]|^\*\*[^*\n]+[:：]\*\*/;
 
 // 同じインデント幅で続く箇条書きを 1 つの並びとして取り出す。
 // 空行、見出し、コードブロックで区切る。子リストは別の並びとして扱う。
@@ -430,6 +547,56 @@ function endingStyle(text) {
 // 「。」で切る。ただしコード中のピリオドは対象外なので全角句点だけを見る。
 function splitSentences(line) {
   return line.split('。');
+}
+
+// 連続する地の文の行を 1 つの段落として取り出す。
+// 空行、見出し、箇条書き、表、引用、コードブロックで区切る。
+function proseParagraphs(lines) {
+  const paras = [];
+  let current = null;
+  const flush = () => {
+    if (current) {
+      paras.push(current);
+      current = null;
+    }
+  };
+  for (const { text, no, inCode } of lines) {
+    if (
+      inCode ||
+      !text.trim() ||
+      /^#{1,6}\s/.test(text) ||
+      SKIP_LINE.test(text) ||
+      /^\s*(?:[-*+]|\d+\.)\s/.test(text)
+    ) {
+      flush();
+      continue;
+    }
+    if (!current) current = { start: no, text };
+    else current.text += ` ${text}`;
+  }
+  flush();
+  return paras;
+}
+
+const ENDING_PATTERNS = [
+  /ていません$/,
+  /ています$/,
+  /ませんでした$/,
+  /ました$/,
+  /ません$/,
+  /(?:します|なります|あります|できます|ください)$/,
+  /でした$/,
+  /です$/,
+];
+
+function sentenceEnding(sentence) {
+  const s = sentence.replace(/[)）\s]+$/, '');
+  if (!s) return null;
+  for (const re of ENDING_PATTERNS) {
+    const m = s.match(re);
+    if (m) return m[0];
+  }
+  return null;
 }
 
 // 括弧の外側にある引用 (「...」や『...』) とインラインコードだけを省く。
