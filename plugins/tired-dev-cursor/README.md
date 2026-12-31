@@ -15,7 +15,7 @@ Customize から追加する場合は、From GitHub Repository に同じ URL を
 
 ## スキルと要約ルールを提供します
 
-規約の全文とテンプレートは、このパッケージの [`SKILL.md`](SKILL.md) にあります。
+規約の全文は、このパッケージの [`SKILL.md`](SKILL.md) にあります。
 Issue、PR、レビュー指摘、調査報告、技術提案に使えます。
 
 - [`rules/anchor.mdc`](rules/anchor.mdc) は、共有する技術文書向けの要約です。
