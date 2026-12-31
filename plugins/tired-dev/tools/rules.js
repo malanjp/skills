@@ -104,12 +104,6 @@ const rules = [
     test: (line) => matchAll(line, /(?:[^\s、。]{1,8}の){4,}/g),
   },
   {
-    id: 'back-reference',
-    section: '5-3',
-    message: '「上記」「前述」等を使わず、対象を再掲する',
-    test: (line) => matchAll(line, /上記|下記|前述|後述|上述|先述|前掲/g),
-  },
-  {
     id: 'fullwidth-paren',
     section: '2-7',
     message: '全角の丸括弧を使わず、半角に置き換える',

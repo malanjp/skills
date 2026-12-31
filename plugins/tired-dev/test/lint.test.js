@@ -270,12 +270,6 @@ test('one-sentence-per-line は投稿を止めない', () => {
   assert.ok(SKIP_RULES.has('one-sentence-per-line'));
 });
 
-test('後方参照を検出する', () => {
-  assert.ok(ruleIds('上記の関数で落ちる。').includes('back-reference'));
-  assert.ok(ruleIds('前述のとおり再現する。').includes('back-reference'));
-  assert.ok(!ruleIds('`parseOrgId()` で落ちる。').includes('back-reference'));
-});
-
 test('並列する項目の文末の混在を検出する', () => {
   const mixed = ['- 入力を検証する', '- 保存する', '- 結果の通知'].join('\n');
   const allSentence = ['- 入力を検証する', '- 保存する', '- 結果を通知する'].join('\n');
