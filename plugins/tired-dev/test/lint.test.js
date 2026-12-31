@@ -29,6 +29,13 @@ test('語彙表の禁止語を検出する', () => {
   assert.ok(!ruleIds('書籍を出版する。').includes('jargon'));
   assert.ok(!ruleIds('本番環境へ反映する。').includes('jargon'));
   assert.ok(!ruleIds('Cursor 版はフックを含みません。').includes('jargon'));
+  assert.ok(!ruleIds('最新版のドキュメントを参照します。').includes('jargon'));
+  assert.ok(!ruleIds('日本語版と英語版を用意しました。').includes('jargon'));
+  assert.ok(!ruleIds('改訂版の仕様書を確認しました。').includes('jargon'));
+  assert.ok(!ruleIds('初版は先月公開しました。').includes('jargon'));
+  assert.ok(!ruleIds('第2版の内容へ更新します。').includes('jargon'));
+  assert.ok(!ruleIds('正式版とベータ版を並行で提供します。').includes('jargon'));
+  assert.ok(!ruleIds('デスクトップ版とモバイル版に対応します。').includes('jargon'));
   assert.ok(ruleIds('保存形の変換を確認する。').includes('jargon'));
   assert.ok(ruleIds('負のコントロールで失敗を確認する。').includes('jargon'));
   assert.ok(ruleIds('設定を配備する。').includes('jargon'));

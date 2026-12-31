@@ -16,12 +16,14 @@ const MAX_FINDINGS = 15;
 // one-sentence-per-line は規約の推奨であり、改行の違いだけで投稿を止めるほどの問題ではない。
 // same-ending-run と kanji-run は自然な技術文書でも起きやすく、無理に直すと
 // 意味のずれた語尾や冗長な「の」の連鎖を生むため、手動の `tools/lint.js` 実行でだけ使う。
+// bold-label-list は比較や属性の一覧で見出し語として必要な場合も拾うため、手動の実行でだけ使う。
 const SKIP_RULES = new Set([
   'parallel-style',
   'bluf-missing',
   'one-sentence-per-line',
   'same-ending-run',
   'kanji-run',
+  'bold-label-list',
 ]);
 
 function prLintDisabled(env = process.env) {
