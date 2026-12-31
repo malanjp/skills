@@ -2,6 +2,7 @@
 
 Cursor で、日本語の技術文書を作成・推敲するためのプラグインです。
 収録スキル `tech-writing` を使い、読者が結論から根拠、次の行動へ進める文章に整えます。
+規約は読みやすさのための手段であり、規則に合わせて文が不自然になる場合は自然な日本語を優先します。
 
 ## Cursor に追加して呼び出します
 
@@ -19,7 +20,7 @@ Customize から追加する場合は、From GitHub Repository に同じ URL を
 Issue、PR、レビュー指摘、調査報告、技術提案に使えます。
 
 - [`rules/anchor.mdc`](rules/anchor.mdc) は、共有する技術文書向けの要約です。
-- [`rules/chat.mdc`](rules/chat.mdc) は、チャットにも語彙と認知負荷の規則を適用したい場合に参照する任意ルールです。
+- [`rules/chat.mdc`](rules/chat.mdc) は、チャットにも語彙、認知負荷、自然さの規則を適用したい場合に参照する任意ルールです。
 
 両ルールの `alwaysApply` は `false` です。
 Cursor 版には、Claude Code 版のフックは含まれません。

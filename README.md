@@ -4,7 +4,7 @@
 日本語の Issue・PR・レビュー指摘・調査報告を書くための `tech-writing` と、PR と CI の状態や開発サーバの一覧を表示する mod 集 `dev-mods`、セッションの進み具合を表示する mod `agent-timeline`、ほかの mod のパネルをファイルに書き出す mod `pane-relay` を収録しています。
 
 新しい文書の作成にも、既存の原稿の推敲にも使えます。
-[規約とテンプレート](plugins/tired-dev/SKILL.md)、[記入例](plugins/tired-dev/eval/template-examples.md)で、文章の組み立て方を確認できます。
+[規約](plugins/tired-dev/SKILL.md)で、文章の組み立て方を確認できます。
 
 ## 収録しているプラグイン
 
@@ -208,7 +208,7 @@ pnpm lint
 個別に確認する場合は、対象の `plugins/` 配下へ移動して同じコマンドを使います。
 
 文章の読み心地は自動チェックだけでは判定できません。
-[記入例](plugins/tired-dev/eval/template-examples.md)を読み、結論・根拠・確認方法を探して戻る箇所がないか確認してください。
+本文を読み返し、結論・根拠・確認方法を探して戻る箇所がないか確認してください。
 [生成結果を比較する手順](plugins/tired-dev/README.md#規約ありなしの生成結果を比較します)も用意しています。
 
 ## ライセンス
